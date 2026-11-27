@@ -1,0 +1,9 @@
+# Binary assets: never normalize line endings for fonts, cmaps and images.
+*.bcmap binary
+*.ttf   binary
+*.otf   binary
+*.woff  binary
+*.woff2 binary
+*.png   binary
+*.ico   binary
+*.pdf   binary

@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <title>Folio</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-logo" viewBox="0 0 32 32">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="currentColor"/>
+        <path d="M11 8.5h7.2L22 12.3v11.2H11V8.5Z" fill="#F7F5EF"/>
+        <path d="M18.2 8.5v3.8H22" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M14.2 15.2h4.6M14.2 18.1h4.6M14.2 21h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.8c0-1 .8-1.8 1.8-1.8h4l2 2.2h7.4c1 0 1.8.8 1.8 1.8v8.2c0 1-.8 1.8-1.8 1.8H5.3c-1 0-1.8-.8-1.8-1.8V6.8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4.8h11.3L19 7.5v11.7H5V4.8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 4.8v5h7v-5M8 19v-5.5h8V19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4.5 11.5 9 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 11.5h8.2c3.5 0 5.8 2.1 5.8 5.2v.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 4.5 4.5L15 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 11.5h-8.2c-3.5 0-5.8 2.1-5.8 5.2v.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-cursor" viewBox="0 0 24 24"><path d="m5.5 4.5 13 7.1-5.6 1.4-2.2 5.5-5.2-14Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+      <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4.8h14V6M12 4.8v14.4M8.8 19.2h6.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 4.6 4.6L19.5 6.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-redact" viewBox="0 0 24 24"><rect x="4" y="9.5" width="16" height="7" rx="1.2" fill="currentColor"/><path d="M4.8 5.5h5M14.2 18.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+      <symbol id="i-compress" viewBox="0 0 24 24"><path d="M7 4.5v5h5M17 19.5v-5h-5M4.8 9.5 12 12l-7.2 2.5M19.2 9.5 12 12l7.2 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18.5" cy="12" r="1.5" fill="currentColor"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M18.5 8.5A7 7 0 1 0 19 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M18.8 4.2v4.7h-4.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12h8.4L17 7M10 10.5v5M14 10.5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="1.5"/></symbol>
+      <symbol id="i-maximize" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+      <symbol id="i-restore" viewBox="0 0 24 24"><path d="M8 8V5.5h10.5V16H16M5.5 8H16v10.5H5.5V8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+      <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m15.3 15.3 4.2 4.2M8.2 10.7h5M10.7 8.2v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+      <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m15.3 15.3 4.2 4.2M8.2 10.7h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.8 19 6v5.4c0 4.3-2.8 7.2-7 8.8-4.2-1.6-7-4.5-7-8.8V6l7-2.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m8.8 11.8 2.2 2.2 4.2-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.3 12h15.4M12 4c2 2.1 3 4.8 3 8s-1 5.9-3 8c-2-2.1-3-4.8-3-8s1-5.9 3-8Z" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.8h7.2l4.3 4.3v12.1H6V3.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13.2 3.8v4.3h4.3M9 12h6M9 15.3h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10M8 10.2l4 4 4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-split" viewBox="0 0 24 24"><path d="M4.5 5h6v6h-6V5ZM13.5 13h6v6h-6v-6ZM7.5 11v4.5h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 10h.1M10.3 10h.1M13.6 10h.1M16.9 10h.1M7 13h.1M10.3 13h.1M13.6 13h.1M16.9 13h.1M8 16h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 10.8v5M12 7.9h.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 8V4.8H5V16h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+      <symbol id="i-spinner" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 8.4 9.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3.8 19h16.4L12 4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.5v4.4M12 16.8h.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    </svg>
+
+    <div class="app">
+      <header class="titlebar" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <svg class="brand-mark"><use href="#i-logo"/></svg>
+          <span class="brand-name">Folio</span>
+        </div>
+        <div class="doc-title" id="doc-title" data-tauri-drag-region></div>
+        <div class="titlebar-actions">
+          <button class="icon-btn subtle" id="theme-btn" data-i18n-title="action.theme" aria-label="Theme">
+            <svg class="theme-sun"><use href="#i-sun"/></svg>
+            <svg class="theme-moon"><use href="#i-moon"/></svg>
+          </button>
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button class="lang-opt" data-lang="ru">RU</button>
+            <button class="lang-opt" data-lang="en">EN</button>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn" id="win-min" data-i18n-title="action.minimize" aria-label="Minimize"><svg><use href="#i-minimize"/></svg></button>
+            <button class="win-btn" id="win-max" data-i18n-title="action.maximize" aria-label="Maximize"><svg><use href="#i-maximize"/></svg></button>
+            <button class="win-btn close" id="win-close" data-i18n-title="action.close" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+          </div>
+        </div>
+      </header>
+
+      <section class="empty" id="empty">
+        <div class="empty-bg" aria-hidden="true"></div>
+        <div class="empty-inner">
+          <div class="paper-stack" aria-hidden="true">
+            <div class="paper paper-back"></div>
+            <div class="paper paper-mid"></div>
+            <div class="paper paper-front">
+              <div class="paper-fold"></div>
+              <div class="paper-line w1"></div>
+              <div class="paper-line w2"></div>
+              <div class="paper-line w3"></div>
+              <div class="paper-seal"><svg><use href="#i-check"/></svg></div>
+            </div>
+          </div>
+          <h1 data-i18n="empty.title">PDF без лишнего</h1>
+          <p class="empty-sub" data-i18n="empty.sub">Собирайте, чистите и заполняйте документы. Всё остаётся на вашем компьютере.</p>
+          <button class="btn primary large" id="empty-open">
+            <svg><use href="#i-folder"/></svg>
+            <span data-i18n="empty.open">Открыть PDF</span>
+          </button>
+          <p class="drop-hint" data-i18n="empty.drop">или перетащите файлы в это окно</p>
+          <div class="empty-chips">
+            <span class="chip"><svg><use href="#i-shield"/></svg><span data-i18n="empty.offline">Работает офлайн</span></span>
+            <span class="chip"><span data-i18n="empty.multi">Несколько файлов сразу</span></span>
+            <span class="chip"><span data-i18n="empty.free">Без рекламы и подписок</span></span>
+          </div>
+        </div>
+        <div class="empty-foot">
+          <span>PDF · 1.7</span>
+          <span class="dot"></span>
+          <span data-i18n="empty.local">Локальная обработка</span>
+        </div>
+      </section>
+
+      <main class="workspace" id="workspace" hidden>
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <button class="btn ghost" id="open-btn"><svg><use href="#i-folder"/></svg><span data-i18n="action.open">Открыть</span></button>
+            <button class="btn primary" id="save-btn"><svg><use href="#i-save"/></svg><span data-i18n="action.save">Сохранить</span></button>
+            <span class="toolbar-divider"></span>
+            <button class="icon-btn" id="undo-btn" data-i18n-title="action.undo" aria-label="Undo" disabled><svg><use href="#i-undo"/></svg></button>
+            <button class="icon-btn" id="redo-btn" data-i18n-title="action.redo" aria-label="Redo" disabled><svg><use href="#i-redo"/></svg></button>
+          </div>
+          <div class="tool-segment" role="toolbar" id="tool-segment">
+            <button class="tool-btn active" data-tool="select" data-i18n-title="tool.select" aria-label="Select"><svg><use href="#i-cursor"/></svg><span data-i18n="tool.select">Выбор</span></button>
+            <button class="tool-btn" data-tool="text" data-i18n-title="tool.text" aria-label="Text"><svg><use href="#i-text"/></svg><span data-i18n="tool.text">Текст</span></button>
+            <button class="tool-btn" data-tool="check" data-i18n-title="tool.check" aria-label="Checkmark"><svg><use href="#i-check"/></svg><span data-i18n="tool.check">Галочка</span></button>
+            <button class="tool-btn" data-tool="redact" data-i18n-title="tool.redact" aria-label="Redact"><svg><use href="#i-redact"/></svg><span data-i18n="tool.redact">Замазать</span></button>
+          </div>
+          <div class="toolbar-right">
+            <button class="btn tonal" id="compress-btn"><svg><use href="#i-compress"/></svg><span data-i18n="action.compress">Сжать</span></button>
+            <button class="icon-btn" id="more-btn" data-i18n-title="action.more" aria-label="More"><svg><use href="#i-more"/></svg></button>
+          </div>
+        </div>
+
+        <div class="options-bar" id="options-bar" hidden>
+          <div class="options-inner">
+            <div class="opt-tools" id="opt-text" hidden>
+              <span class="opt-label" data-i18n="text.size">Размер</span>
+              <div class="stepper">
+                <button class="step-btn" id="font-down" aria-label="Smaller">−</button>
+                <span id="font-size-label">14</span>
+                <button class="step-btn" id="font-up" aria-label="Bigger">+</button>
+              </div>
+              <span class="opt-label" data-i18n="text.color">Цвет</span>
+              <div class="swatches" id="text-colors">
+                <button class="swatch active" data-color="#17191F" style="--sw:#17191F" aria-label="Ink"></button>
+                <button class="swatch" data-color="#2F5BEA" style="--sw:#2F5BEA" aria-label="Blue"></button>
+                <button class="swatch" data-color="#C0392B" style="--sw:#C0392B" aria-label="Red"></button>
+                <button class="swatch" data-color="#1E7A4C" style="--sw:#1E7A4C" aria-label="Green"></button>
+              </div>
+              <span class="opt-help" id="text-help" data-i18n="text.help">Нажмите на страницу и введите текст</span>
+            </div>
+            <div class="opt-tools" id="opt-check" hidden>
+              <span class="opt-label" data-i18n="check.size">Размер</span>
+              <div class="stepper">
+                <button class="step-btn" id="check-down" aria-label="Smaller">−</button>
+                <span id="check-size-label">18</span>
+                <button class="step-btn" id="check-up" aria-label="Bigger">+</button>
+              </div>
+              <span class="opt-help" data-i18n="check.help">Нажмите, чтобы поставить галочку. Esc — выйти.</span>
+            </div>
+            <div class="opt-tools" id="opt-redact" hidden>
+              <span class="redact-flag"><svg><use href="#i-redact"/></svg><span data-i18n="redact.warning">Текст будет удалён безвозвратно</span></span>
+              <span class="opt-help" data-i18n="redact.help">Обведите область. Затем сотрите страницу.</span>
+              <button class="btn danger small" id="apply-redact" disabled><span data-i18n="redact.apply">Стереть</span></button>
+              <button class="icon-btn tiny" id="clear-redact" data-i18n-title="redact.clear" aria-label="Clear redactions" disabled><svg><use href="#i-x"/></svg></button>
+            </div>
+            <div class="opt-tools" id="opt-select" hidden>
+              <span class="opt-help" data-i18n="select.help">Выберите страницу слева или нажмите на объект, чтобы изменить его.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="workspace-body">
+          <aside class="rail" id="rail">
+            <div class="rail-head">
+              <div class="rail-title"><span data-i18n="rail.pages">Страницы</span><span class="count-badge" id="page-count">0</span></div>
+              <button class="icon-btn tiny" id="add-file-btn" data-i18n-title="rail.add" aria-label="Add file"><svg><use href="#i-plus"/></svg></button>
+            </div>
+            <div class="page-list" id="page-list"></div>
+            <div class="rail-foot">
+              <button class="rail-add" id="rail-add-btn"><svg><use href="#i-plus"/></svg><span data-i18n="rail.addFile">Добавить файл</span></button>
+              <p class="rail-tip" data-i18n="rail.tip">Перетащите страницы, чтобы изменить порядок</p>
+            </div>
+          </aside>
+
+          <section class="stage" id="stage">
+            <div class="stage-scroll" id="stage-scroll">
+              <div class="page-stage" id="page-stage">
+                <div class="page-shadow" id="page-shadow">
+                  <canvas id="page-canvas"></canvas>
+                  <img id="page-raster" alt="" hidden />
+                  <div class="page-overlays" id="page-overlays"></div>
+                  <div class="redact-layer" id="redact-layer"></div>
+                  <div class="page-loading" id="page-loading" hidden><span class="spinner"></span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="zoom-pill">
+              <button class="zoom-btn" id="zoom-out" aria-label="Zoom out"><svg><use href="#i-zoom-out"/></svg></button>
+              <button class="zoom-value" id="zoom-value" data-i18n-title="action.fit" aria-label="Fit width">100%</button>
+              <button class="zoom-btn" id="zoom-in" aria-label="Zoom in"><svg><use href="#i-zoom-in"/></svg></button>
+              <span class="zoom-divider"></span>
+              <button class="zoom-btn" id="fit-btn" data-i18n-title="action.fit" aria-label="Fit"><svg><use href="#i-fit"/></svg></button>
+            </div>
+
+            <div class="page-pill">
+              <button class="zoom-btn" id="prev-page" aria-label="Previous"><svg><use href="#i-arrow-left"/></svg></button>
+              <span class="page-pill-label"><span id="cur-page">1</span><span class="page-pill-sep">/</span><span id="total-pages">1</span></span>
+              <button class="zoom-btn" id="next-page" aria-label="Next"><svg><use href="#i-arrow-right"/></svg></button>
+            </div>
+            <div class="status-line" id="status-line"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div class="drop-overlay" id="drop-overlay" hidden>
+      <div class="drop-card">
+        <div class="drop-icon"><svg><use href="#i-file"/></svg></div>
+        <div class="drop-title" data-i18n="drop.title">Отпустите, чтобы открыть</div>
+        <div class="drop-sub" data-i18n="drop.sub">PDF · можно несколько файлов</div>
+      </div>
+    </div>
+
+    <div class="popover" id="more-menu" hidden>
+      <button class="menu-item" id="menu-save-as"><svg><use href="#i-download"/></svg><span data-i18n="menu.saveAs">Сохранить как…</span><span class="menu-shortcut">Ctrl+Shift+S</span></button>
+      <button class="menu-item" id="menu-extract"><svg><use href="#i-split"/></svg><span data-i18n="menu.extract">Извлечь страницы…</span></button>
+      <button class="menu-item" id="menu-split"><svg><use href="#i-grid"/></svg><span data-i18n="menu.split">Разделить на файлы…</span></button>
+      <div class="menu-sep"></div>
+      <button class="menu-item" id="menu-shortcuts"><svg><use href="#i-keyboard"/></svg><span data-i18n="menu.shortcuts">Горячие клавиши</span></button>
+      <button class="menu-item" id="menu-about"><svg><use href="#i-info"/></svg><span data-i18n="menu.about">О программе</span></button>
+    </div>
+
+    <div class="modal-backdrop" id="modal-backdrop" hidden>
+      <div class="modal" id="modal" role="dialog" aria-modal="true">
+        <button class="modal-close" id="modal-close" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+        <div id="modal-content"></div>
+        <div class="modal-actions" id="modal-actions"></div>
+      </div>
+    </div>
+
+    <div class="toasts" id="toasts"></div>
+    <div class="sr-only" id="live-region" aria-live="polite"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
