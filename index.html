@@ -99,6 +99,7 @@
             <span data-i18n="empty.open">Открыть PDF</span>
           </button>
           <p class="drop-hint" data-i18n="empty.drop">или перетащите файлы в это окно</p>
+          <button class="link-btn" id="empty-new"><svg><use href="#i-plus"/></svg><span data-i18n="empty.new">Создать пустой PDF</span></button>
           <div class="empty-chips">
             <span class="chip"><svg><use href="#i-shield"/></svg><span data-i18n="empty.offline">Работает офлайн</span></span>
             <span class="chip"><span data-i18n="empty.multi">Несколько файлов сразу</span></span>
@@ -136,12 +137,22 @@
         <div class="options-bar" id="options-bar" hidden>
           <div class="options-inner">
             <div class="opt-tools" id="opt-text" hidden>
+              <span class="opt-label" data-i18n="text.font">Шрифт</span>
+              <select class="font-select" id="font-family" aria-label="Font">
+                <option value="Segoe UI">Segoe UI</option>
+                <option value="Arial">Arial</option>
+                <option value="Times New Roman">Times New Roman</option>
+                <option value="Georgia">Georgia</option>
+                <option value="Courier New">Courier New</option>
+                <option value="Verdana">Verdana</option>
+              </select>
               <span class="opt-label" data-i18n="text.size">Размер</span>
               <div class="stepper">
                 <button class="step-btn" id="font-down" aria-label="Smaller">−</button>
-                <span id="font-size-label">14</span>
+                <input id="font-size-input" class="step-input" type="number" min="6" max="96" step="1" value="14" aria-label="Font size">
                 <button class="step-btn" id="font-up" aria-label="Bigger">+</button>
               </div>
+              <label class="opt-toggle" title="Snap to the nearest form line"><input type="checkbox" id="snap-lines" checked><span data-i18n="text.snap">По линиям</span></label>
               <span class="opt-label" data-i18n="text.color">Цвет</span>
               <div class="swatches" id="text-colors">
                 <button class="swatch active" data-color="#17191F" style="--sw:#17191F" aria-label="Ink"></button>
@@ -155,7 +166,7 @@
               <span class="opt-label" data-i18n="check.size">Размер</span>
               <div class="stepper">
                 <button class="step-btn" id="check-down" aria-label="Smaller">−</button>
-                <span id="check-size-label">18</span>
+                <input id="check-size-input" class="step-input" type="number" min="8" max="96" step="1" value="18" aria-label="Check size">
                 <button class="step-btn" id="check-up" aria-label="Bigger">+</button>
               </div>
               <span class="opt-help" data-i18n="check.help">Нажмите, чтобы поставить галочку. Esc — выйти.</span>
@@ -180,7 +191,8 @@
             </div>
             <div class="page-list" id="page-list"></div>
             <div class="rail-foot">
-              <button class="rail-add" id="rail-add-btn"><svg><use href="#i-plus"/></svg><span data-i18n="rail.addFile">Добавить файл</span></button>
+              <button class="rail-add" id="rail-add-btn"><svg><use href="#i-folder"/></svg><span data-i18n="rail.addFile">Добавить файл</span></button>
+              <button class="rail-add" id="rail-page-btn"><svg><use href="#i-plus"/></svg><span data-i18n="rail.addPage">Пустая страница</span></button>
               <p class="rail-tip" data-i18n="rail.tip">Перетащите страницы, чтобы изменить порядок</p>
             </div>
           </aside>
@@ -192,6 +204,7 @@
                   <canvas id="page-canvas"></canvas>
                   <img id="page-raster" alt="" hidden />
                   <div class="page-overlays" id="page-overlays"></div>
+                  <div class="snap-guide" id="snap-guide" hidden></div>
                   <div class="redact-layer" id="redact-layer"></div>
                   <div class="page-loading" id="page-loading" hidden><span class="spinner"></span></div>
                 </div>
@@ -226,6 +239,9 @@
     </div>
 
     <div class="popover" id="more-menu" hidden>
+      <button class="menu-item" id="menu-new"><svg><use href="#i-file"/></svg><span data-i18n="menu.new">Новый PDF</span><span class="menu-shortcut">Ctrl+N</span></button>
+      <button class="menu-item" id="menu-add-page"><svg><use href="#i-plus"/></svg><span data-i18n="menu.addPage">Добавить страницу</span></button>
+      <div class="menu-sep"></div>
       <button class="menu-item" id="menu-save-as"><svg><use href="#i-download"/></svg><span data-i18n="menu.saveAs">Сохранить как…</span><span class="menu-shortcut">Ctrl+Shift+S</span></button>
       <button class="menu-item" id="menu-extract"><svg><use href="#i-split"/></svg><span data-i18n="menu.extract">Извлечь страницы…</span></button>
       <button class="menu-item" id="menu-split"><svg><use href="#i-grid"/></svg><span data-i18n="menu.split">Разделить на файлы…</span></button>

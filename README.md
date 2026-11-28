@@ -14,9 +14,11 @@ A calm, local-first PDF workspace for Windows. Combine, clean up, fill in, compr
 
 - **Merge and reorder.** Drop several PDFs into the window, drag page thumbnails to change the order, rotate scanned pages, delete pages, and save.
 - **Real redaction.** Draw a black area over text and press **Erase**. Folio renders that page to a bitmap with the area burned in, replaces the page with the bitmap, and removes the original text layer. The hidden text cannot be selected or copied from the saved file.
-- **Text and checkmarks.** Click anywhere on a page, type a date or a name, place a checkmark. These are stamped as a high-resolution transparent layer when saving.
+- **Text and checkmarks.** Click anywhere on a page, type a date or a name, place a checkmark. Pick the font and exact size; text automatically snaps to the nearest form line (the toggle can be turned off). Notes can be deleted with the hover button, right-click or `Delete`.
+- **Start from a blank page.** Create a new empty PDF or insert blank A4 pages into an existing document, without needing a source file.
 - **Compression that shows the truth.** Choose image quality and resolution; Folio builds the actual compressed file and shows its real size in megabytes before you save it. If it cannot make the file smaller, the result stays unchanged.
 - **Extract and split.** Save a page range as a separate PDF, or split every page into its own file.
+- **Close on your terms.** When there are unsaved changes, choose *Save and close*, *Close without saving*, or *Stay*.
 - **RU / EN + light / dark.** Clean system fonts, two ordinary themes, no startup ads, no account, no telemetry.
 - **Made for modest machines.** The PDF operations live in a Rust core; the interface is plain TypeScript with no UI framework, with lazy thumbnails, capped render resolution, and release builds optimized for size.
 - **No start screen with ads.** Opening the app shows an empty drop area, or the document itself when Folio is launched with a file.
@@ -50,6 +52,7 @@ Requires Windows 10/11 x64 with the WebView2 runtime (preinstalled on current Wi
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `Delete` | Delete the selected note, otherwise the current page |
 | `Ctrl+O` | Open more files |
+| `Ctrl+N` | New blank PDF |
 | `V` / `T` / `C` / `R` | Select / text / checkmark / redact |
 | `Shift+R` | Rotate the current page |
 | `+` / `−` / `0` | Zoom in / out / fit |

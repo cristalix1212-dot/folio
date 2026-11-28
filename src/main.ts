@@ -35,7 +35,9 @@ const dom = {
   pageCount: $("page-count"),
   addFileBtn: $<HTMLButtonElement>("add-file-btn"),
   railAddBtn: $<HTMLButtonElement>("rail-add-btn"),
+  railPageBtn: $<HTMLButtonElement>("rail-page-btn"),
   emptyOpen: $<HTMLButtonElement>("empty-open"),
+  emptyNew: $<HTMLButtonElement>("empty-new"),
   stageScroll: $("stage-scroll"),
   pageShadow: $("page-shadow"),
   pageCanvas: $<HTMLCanvasElement>("page-canvas"),
@@ -57,16 +59,21 @@ const dom = {
   optCheck: $("opt-check"),
   optRedact: $("opt-redact"),
   optSelect: $("opt-select"),
-  fontLabel: $("font-size-label"),
-  checkLabel: $("check-size-label"),
+  fontFamily: $<HTMLSelectElement>("font-family"),
+  fontSizeInput: $<HTMLInputElement>("font-size-input"),
+  snapLines: $<HTMLInputElement>("snap-lines"),
+  checkSizeInput: $<HTMLInputElement>("check-size-input"),
   fontDown: $<HTMLButtonElement>("font-down"),
   fontUp: $<HTMLButtonElement>("font-up"),
   checkDown: $<HTMLButtonElement>("check-down"),
   checkUp: $<HTMLButtonElement>("check-up"),
   textColors: $("text-colors"),
+  snapGuide: $("snap-guide"),
   applyRedact: $<HTMLButtonElement>("apply-redact"),
   clearRedact: $<HTMLButtonElement>("clear-redact"),
   moreMenu: $("more-menu"),
+  menuNew: $("menu-new"),
+  menuAddPage: $("menu-add-page"),
   menuSaveAs: $("menu-save-as"),
   menuExtract: $("menu-extract"),
   menuSplit: $("menu-split"),
@@ -91,6 +98,13 @@ interface EditorHandle {
   el: HTMLElement;
   commit: () => void;
   cancel: () => void;
+  setPoint?: (x: number, y: number) => void;
+}
+
+interface FormLine {
+  y: number;
+  x1: number;
+  x2: number;
 }
 
 const state = {
@@ -99,7 +113,9 @@ const state = {
   tool: "select" as Tool,
   selectedAnnotId: null as string | null,
   textSize: 14,
+  textFont: "Segoe UI",
   textColor: "#17191F",
+  snapToLines: true,
   checkSize: 18,
   zoom: 1,
   zoomMode: "fit" as "fit" | "custom",
@@ -135,6 +151,12 @@ const thumbQueue: { pageId: string; el: HTMLElement }[] = [];
 let thumbRunning = 0;
 let resizeTimer = 0;
 let closingAllowed = false;
+let closeAfterSave = false;
+let snapGuideTimer = 0;
+let textClickSerial = 0;
+const lineCache = new Map<string, Promise<FormLine[]>>();
+const BLANK_SOURCE = "__blank";
+let blankRasterCache: RasterPage | null = null;
 
 const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -202,6 +224,8 @@ function setBusy(busy: boolean): void {
   dom.compressBtn.disabled = busy || state.pages.length === 0;
   dom.openBtn.disabled = busy;
   dom.emptyOpen.disabled = busy;
+  dom.emptyNew.disabled = busy;
+  dom.railPageBtn.disabled = busy || state.pages.length === 0;
   dom.undoBtn.disabled = busy || undoStack.length === 0;
   dom.redoBtn.disabled = busy || redoStack.length === 0;
 }
@@ -220,15 +244,46 @@ function pageSize(page: PageModel): Size {
   return pdfDisplaySize(page, baseSize(page));
 }
 
+function blankRaster(): RasterPage {
+  if (blankRasterCache) return blankRasterCache;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1190;
+  canvas.height = 1684;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas is not available");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  blankRasterCache = {
+    dataUrl: canvas.toDataURL("image/png"),
+    widthPt: 595,
+    heightPt: 842,
+  };
+  return blankRasterCache;
+}
+
+function makeBlankPage(): PageModel {
+  return {
+    id: uid(),
+    sourceId: BLANK_SOURCE,
+    pageIndex: 0,
+    rotation: 0,
+    annotations: [],
+    redactions: [],
+    raster: { ...blankRaster() },
+  };
+}
+
 function primaryName(): string {
   if (sources.size > 1) return t("doc.combined", { count: sources.size });
   const first = state.pages[0] ? sources.get(state.pages[0].sourceId) : undefined;
   if (first) return first.name;
   if (state.savePath) return state.savePath.split(/[\\/]/).pop() || "document.pdf";
+  if (state.pages.length && state.pages.every((page) => page.sourceId === BLANK_SOURCE)) return t("doc.new");
   return "PDF";
 }
 
 function sourceName(page: PageModel): string {
+  if (page.sourceId === BLANK_SOURCE) return t("doc.new");
   return sources.get(page.sourceId)?.name || "PDF";
 }
 
@@ -263,6 +318,7 @@ function updateChrome(): void {
   dom.redoBtn.disabled = state.busy || redoStack.length === 0;
   dom.addFileBtn.disabled = state.busy;
   dom.railAddBtn.disabled = state.busy;
+  dom.railPageBtn.disabled = state.busy || !hasPages;
   dom.prevPage.disabled = !hasPages || index <= 0;
   dom.nextPage.disabled = !hasPages || index >= state.pages.length - 1;
   updateDocTitle();
@@ -470,6 +526,7 @@ async function loadPaths(
       sources.clear();
       thumbCache.clear();
       rasterThumbCache.clear();
+      lineCache.clear();
       state.pages = [];
       clearHistory();
     } else {
@@ -533,28 +590,106 @@ async function pickAndOpen(append: boolean): Promise<void> {
   await loadPaths(paths, append);
 }
 
-async function saveCurrent(forceAs = false): Promise<void> {
-  if (!state.pages.length || state.busy) return;
+async function createNewDocument(): Promise<void> {
+  closeEditor(false);
+  setBusy(true);
+  try {
+    await destroyDocs();
+    sources.clear();
+    docs.clear();
+    thumbCache.clear();
+    rasterThumbCache.clear();
+    lineCache.clear();
+    state.pages = [makeBlankPage()];
+    state.currentId = state.pages[0].id;
+    state.savePath = null;
+    state.fileSize = 0;
+    state.dirty = true;
+    state.selectedAnnotId = null;
+    state.zoomMode = "fit";
+    clearHistory();
+    setTool("select");
+    renderRail();
+    updateChrome();
+    await renderCurrent();
+    showToast(t("toast.newDoc"));
+    announce(t("toast.newDoc"));
+  } finally {
+    setBusy(false);
+  }
+}
+
+function requestNewDocument(): void {
+  if (state.dirty && state.pages.length) {
+    openModal(
+      `<h2>${t("newdoc.title")}</h2><p class="modal-sub">${t("newdoc.sub")}</p>`,
+      [
+        { label: t("close.cancel"), onClick: closeModal },
+        {
+          label: t("newdoc.confirm"),
+          primary: true,
+          onClick: () => {
+            closeModal();
+            void createNewDocument();
+          },
+        },
+      ],
+    );
+    return;
+  }
+  void createNewDocument();
+}
+
+function addBlankPage(): void {
+  if (!state.pages.length) {
+    void createNewDocument();
+    return;
+  }
+  closeEditor(true);
+  pushSnapshot();
+  const page = makeBlankPage();
+  const index = Math.max(0, state.pages.findIndex((item) => item.id === state.currentId));
+  state.pages.splice(index + 1, 0, page);
+  state.currentId = page.id;
+  state.savePath = state.pages.every((item) => item.sourceId === BLANK_SOURCE) ? null : state.savePath;
+  state.dirty = true;
+  state.selectedAnnotId = null;
+  renderRail();
+  updateChrome();
+  void renderCurrent();
+  updateRailSelection();
+  showToast(t("toast.pageAdded"), { action: t("toast.undo"), onAction: undo });
+}
+
+async function saveCurrent(forceAs = false): Promise<boolean> {
+  if (!state.pages.length || state.busy) return false;
   if (editor) closeEditor(true);
   if (!state.dirty && state.savePath && !forceAs) {
     showToast(t("toast.noChanges"));
-    return;
+    return true;
   }
 
   let dest: string | null;
   if (forceAs || !state.savePath) {
     dest = await api.pickSavePath(defaultOutputPath(""));
-    if (!dest) return;
+    if (!dest) {
+      closeAfterSave = false;
+      return false;
+    }
   } else {
     dest = state.savePath;
   }
-  if (!dest) return;
+  if (!dest) {
+    closeAfterSave = false;
+    return false;
+  }
   if (!/\.pdf$/i.test(dest)) dest += ".pdf";
 
   setBusy(true);
   const saveText = dom.saveBtn.querySelector("span");
   const previousText = saveText?.textContent;
   if (saveText) saveText.textContent = t("modal.saving");
+  let saved = false;
   try {
     const spec = await prepareSpec(state.pages);
     const result = await api.saveDocument(spec, dest);
@@ -564,6 +699,7 @@ async function saveCurrent(forceAs = false): Promise<void> {
     docs.clear();
     thumbCache.clear();
     rasterThumbCache.clear();
+    lineCache.clear();
     // Re-open the saved output so a second save cannot stamp annotations twice.
     await loadPaths([result.path], false, { silent: true, focusIndex: index });
     state.savePath = result.path;
@@ -572,12 +708,20 @@ async function saveCurrent(forceAs = false): Promise<void> {
     updateChrome();
     showToast(t("toast.saved", { size: formatBytes(result.size) }));
     announce(t("toast.saved", { size: formatBytes(result.size) }));
+    saved = true;
+    if (closeAfterSave) {
+      closeAfterSave = false;
+      closingAllowed = true;
+      void api.forceQuit().catch(() => undefined);
+    }
   } catch (error) {
+    closeAfterSave = false;
     showError(error);
   } finally {
     setBusy(false);
     if (saveText) saveText.textContent = previousText || t("action.save");
   }
+  return saved;
 }
 
 function defaultOutputPath(suffix: string): string {
@@ -805,6 +949,7 @@ async function rotatePageById(id: string): Promise<void> {
         y: clamp(annot.x, 0, 1),
       }));
       rasterThumbCache.delete(page.id);
+      lineCache.delete(page.id);
     } catch (error) {
       undoStack.pop();
       showError(error);
@@ -813,6 +958,7 @@ async function rotatePageById(id: string): Promise<void> {
   } else {
     page.rotation = (page.rotation + 90) % 360;
   }
+  lineCache.delete(page.id);
   state.dirty = true;
   renderRail();
   updateChrome();
@@ -935,7 +1081,7 @@ function renderAnnotations(): void {
   dom.pageOverlays.innerHTML = "";
   const page = currentPage();
   if (!page) return;
-  dom.pageOverlays.classList.toggle("interactive", state.tool === "select");
+  dom.pageOverlays.classList.toggle("interactive", state.tool !== "redact");
   const zoom = state.zoom;
 
   for (const annot of page.annotations) {
@@ -948,6 +1094,7 @@ function renderAnnotations(): void {
     if (annot.type === "text") {
       el.textContent = annot.text;
       el.style.fontSize = `${annot.size * zoom}px`;
+      el.style.fontFamily = `"${annot.font || state.textFont}", "Segoe UI", Arial, sans-serif`;
       el.style.color = annot.color;
     } else {
       el.style.width = `${annot.size * zoom}px`;
@@ -956,19 +1103,23 @@ function renderAnnotations(): void {
       el.innerHTML = `<svg viewBox="0 0 24 24"><path d="m4.5 12.5 4.6 4.6L19.5 6.8"/></svg>`;
     }
 
-    if (state.selectedAnnotId === annot.id) {
-      const remove = document.createElement("button");
-      remove.className = "annot-delete";
-      remove.innerHTML = `<svg><use href="#i-trash"/></svg><span>${t("textEditor.delete")}</span>`;
-      remove.addEventListener("pointerdown", (event) => event.stopPropagation());
-      remove.addEventListener("click", (event) => {
-        event.stopPropagation();
-        removeAnnotation(annot.id);
-      });
-      el.append(remove);
-    }
+    const remove = document.createElement("button");
+    remove.className = "annot-delete";
+    remove.setAttribute("aria-label", t("textEditor.delete"));
+    remove.innerHTML = `<svg><use href="#i-trash"/></svg><span>${t("textEditor.delete")}</span>`;
+    remove.addEventListener("pointerdown", (event) => event.stopPropagation());
+    remove.addEventListener("click", (event) => {
+      event.stopPropagation();
+      removeAnnotation(annot.id);
+    });
+    el.append(remove);
 
     el.addEventListener("pointerdown", (event) => startAnnotDrag(event, page, annot, el));
+    el.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      removeAnnotation(annot.id);
+    });
     dom.pageOverlays.append(el);
   }
 }
@@ -990,10 +1141,18 @@ function renderRedactions(): void {
 }
 
 function startAnnotDrag(event: PointerEvent, page: PageModel, annot: Annotation, el: HTMLElement): void {
-  if (state.tool !== "select") return;
+  if (state.tool === "redact") return;
   if ((event.target as Element).closest(".annot-delete")) return;
   event.stopPropagation();
   const now = Date.now();
+  if (state.tool !== "select") {
+    state.selectedAnnotId = annot.id;
+    dom.pageOverlays.querySelectorAll<HTMLElement>(".annot").forEach((node) => {
+      node.classList.toggle("selected", node.dataset.annotId === annot.id);
+    });
+    updateOptions();
+    return;
+  }
   if (
     annot.type === "text" &&
     lastAnnotPress.id === annot.id &&
@@ -1079,8 +1238,8 @@ function closeEditor(commit: boolean): void {
 
 function openTextEditor(page: PageModel, existing: Annotation | null, point?: { x: number; y: number }): void {
   closeEditor(false);
-  const x = existing?.x ?? point?.x ?? 0.1;
-  const y = existing?.y ?? point?.y ?? 0.1;
+  let x = existing?.x ?? point?.x ?? 0.1;
+  let y = existing?.y ?? point?.y ?? 0.1;
   const el = document.createElement("div");
   el.className = "text-editor";
   el.innerHTML = `
@@ -1096,6 +1255,10 @@ function openTextEditor(page: PageModel, existing: Annotation | null, point?: { 
   `;
   const textarea = el.querySelector("textarea")!;
   textarea.value = existing?.text ?? "";
+  const editorFont = existing?.font || state.textFont;
+  const editorSize = existing?.size || state.textSize;
+  textarea.style.fontFamily = `"${editorFont}", "Segoe UI", Arial, sans-serif`;
+  textarea.style.fontSize = `${Math.max(12, Math.min(22, editorSize))}px`;
   const left = clamp(x * state.cssWidth + 10, 8, Math.max(8, state.cssWidth - 270));
   const top = clamp(y * state.cssHeight + 10, 8, Math.max(8, state.cssHeight - 150));
   el.style.left = `${left}px`;
@@ -1139,6 +1302,7 @@ function openTextEditor(page: PageModel, existing: Annotation | null, point?: { 
         text: value,
         size: state.textSize,
         color: state.textColor,
+        font: state.textFont,
       };
       page.annotations.push(annot);
       state.selectedAnnotId = annot.id;
@@ -1152,6 +1316,15 @@ function openTextEditor(page: PageModel, existing: Annotation | null, point?: { 
     el,
     commit: () => finish(true),
     cancel: () => {},
+    setPoint: (nextX: number, nextY: number) => {
+      if (existing) return;
+      x = nextX;
+      y = nextY;
+      const nextLeft = clamp(x * state.cssWidth + 10, 8, Math.max(8, state.cssWidth - 270));
+      const nextTop = clamp(y * state.cssHeight + 10, 8, Math.max(8, state.cssHeight - 150));
+      el.style.left = `${nextLeft}px`;
+      el.style.top = `${nextTop}px`;
+    },
   };
 
   el.querySelector<HTMLButtonElement>('[data-editor="done"]')?.addEventListener("click", () => finish(true));
@@ -1177,7 +1350,175 @@ function openTextEditor(page: PageModel, existing: Annotation | null, point?: { 
   }, 10);
 }
 
-function handlePageClick(event: MouseEvent): void {
+async function pageForLines(page: PageModel): Promise<HTMLCanvasElement | null> {
+  const width = 900;
+  if (page.id === state.currentId && dom.pageLoading.hidden) {
+    if (!page.raster && !dom.pageCanvas.hidden && dom.pageCanvas.width > 0) {
+      const canvas = document.createElement("canvas");
+      canvas.width = dom.pageCanvas.width;
+      canvas.height = dom.pageCanvas.height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (context) {
+        context.drawImage(dom.pageCanvas, 0, 0);
+        return canvas;
+      }
+    }
+    if (page.raster && !dom.pageRaster.hidden && dom.pageRaster.complete) {
+      const targetWidth = Math.min(width, dom.pageRaster.naturalWidth || width);
+      const scale = targetWidth / Math.max(1, dom.pageRaster.naturalWidth);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(dom.pageRaster.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(dom.pageRaster.naturalHeight * scale));
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (context) {
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(dom.pageRaster, 0, 0, canvas.width, canvas.height);
+        return canvas;
+      }
+    }
+  }
+  if (page.raster) {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Could not load page"));
+      img.src = page.raster!.dataUrl;
+    });
+    const scale = Math.min(1, width / image.width);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return null;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+  const doc = await ensureDoc(page.sourceId);
+  const pdfPage = await doc.getPage(page.pageIndex + 1);
+  const base = pdfPage.getViewport({ scale: 1, rotation: page.rotation });
+  const scale = Math.min(1.8, width / base.width);
+  const viewport = pdfPage.getViewport({ scale, rotation: page.rotation });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(viewport.width));
+  canvas.height = Math.max(1, Math.round(viewport.height));
+  const context = canvas.getContext("2d", { willReadFrequently: true, alpha: false });
+  if (!context) return null;
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  await pdfPage.render({ canvasContext: context, viewport, background: "#ffffff" }).promise;
+  pdfPage.cleanup();
+  return canvas;
+}
+
+async function detectFormLines(page: PageModel): Promise<FormLine[]> {
+  if (page.sourceId === BLANK_SOURCE) return [];
+  const cached = lineCache.get(page.id);
+  if (cached) return cached;
+  const task = (async () => {
+    try {
+      const canvas = await pageForLines(page);
+      if (!canvas) return [];
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) return [];
+      const { width, height } = canvas;
+      const data = context.getImageData(0, 0, width, height).data;
+      const rows: { start: number; end: number; x1: number; x2: number }[] = [];
+      const minRun = Math.max(28, Math.floor(width * 0.16));
+      for (let y = 0; y < height; y += 1) {
+        let runStart = 0;
+        let runLength = 0;
+        let bestLength = 0;
+        let bestStart = 0;
+        for (let x = 0; x < width; x += 1) {
+          const offset = (y * width + x) * 4;
+          const r = data[offset];
+          const g = data[offset + 1];
+          const b = data[offset + 2];
+          const a = data[offset + 3];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const neutral = Math.abs(r - g) < 26 && Math.abs(g - b) < 26;
+          const dark = a > 40 && lum < 242 && neutral;
+          if (dark) {
+            if (runLength === 0) runStart = x;
+            runLength += 1;
+            if (runLength > bestLength) {
+              bestLength = runLength;
+              bestStart = runStart;
+            }
+          } else {
+            runLength = 0;
+          }
+        }
+        if (bestLength >= minRun) {
+          rows.push({ start: y, end: y, x1: bestStart / width, x2: (bestStart + bestLength) / width });
+        }
+      }
+      const groups: typeof rows = [];
+      for (const row of rows) {
+        const last = groups[groups.length - 1];
+        if (last && row.start - last.end <= 2) {
+          last.end = row.end;
+          last.x1 = Math.min(last.x1, row.x1);
+          last.x2 = Math.max(last.x2, row.x2);
+        } else {
+          groups.push({ ...row });
+        }
+      }
+      return groups
+        .filter((group) => group.end - group.start <= 7)
+        .map((group) => ({
+          y: (group.start + group.end + 1) / 2 / height,
+          x1: group.x1,
+          x2: group.x2,
+        }))
+        .filter((line) => line.y > 0.04 && line.y < 0.98);
+    } catch {
+      lineCache.delete(page.id);
+      return [];
+    }
+  })();
+  lineCache.set(page.id, task);
+  return task;
+}
+
+function showSnapGuide(y: number): void {
+  window.clearTimeout(snapGuideTimer);
+  dom.snapGuide.style.top = `${y * state.cssHeight}px`;
+  dom.snapGuide.hidden = false;
+  snapGuideTimer = window.setTimeout(() => {
+    dom.snapGuide.hidden = true;
+  }, 900);
+}
+
+async function snapTextPoint(
+  page: PageModel,
+  x: number,
+  y: number,
+  fontSize: number,
+): Promise<{ x: number; y: number; snapped: boolean }> {
+  const lines = await detectFormLines(page);
+  if (!lines.length) return { x, y, snapped: false };
+  const size = pageSize(page);
+  const tolerance = Math.max(6, fontSize * 1.4) / size.height;
+  let nearest: FormLine | null = null;
+  let distance = Number.POSITIVE_INFINITY;
+  for (const line of lines) {
+    const diff = Math.abs(line.y - y);
+    if (diff < distance && diff <= tolerance && x >= line.x1 - 0.04 && x <= line.x2 + 0.06) {
+      nearest = line;
+      distance = diff;
+    }
+  }
+  if (!nearest) return { x, y, snapped: false };
+  const top = nearest.y - (fontSize * 0.8) / size.height;
+  return { x: clamp(x, nearest.x1 + 0.003, 0.97), y: clamp(top, 0.01, 0.96), snapped: true };
+}
+
+async function handlePageClick(event: MouseEvent): Promise<void> {
+  const clickSerial = ++textClickSerial;
   if ((event.target as Element).closest(".annot, .text-editor, .annot-delete")) return;
   if (editor) {
     closeEditor(true);
@@ -1191,11 +1532,18 @@ function handlePageClick(event: MouseEvent): void {
   }
   if (state.tool === "redact") return;
   const rect = dom.pageShadow.getBoundingClientRect();
-  const x = clamp((event.clientX - rect.left) / rect.width, 0, 1);
-  const y = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+  let x = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+  let y = clamp((event.clientY - rect.top) / rect.height, 0, 1);
 
   if (state.tool === "text") {
     openTextEditor(page, null, { x, y });
+    if (state.snapToLines) {
+      void snapTextPoint(page, x, y, state.textSize).then((snapped) => {
+        if (clickSerial !== textClickSerial || !snapped.snapped) return;
+        editor?.setPoint?.(snapped.x, snapped.y);
+        showSnapGuide(snapped.y + (state.textSize * 0.8) / pageSize(page).height);
+      });
+    }
   } else if (state.tool === "check") {
     const size = pageSize(page);
     const annot: Annotation = {
@@ -1206,6 +1554,7 @@ function handlePageClick(event: MouseEvent): void {
       text: "",
       size: state.checkSize,
       color: state.textColor,
+      font: state.textFont,
     };
     pushSnapshot();
     page.annotations.push(annot);
@@ -1336,7 +1685,7 @@ async function applyRedactions(): Promise<void> {
   dom.pageLoading.hidden = false;
   try {
     const size = pageSize(page);
-    const doc = await ensureDoc(page.sourceId);
+    const doc = page.raster ? undefined : await ensureDoc(page.sourceId);
     const canvas = await renderPageBitmap(doc, page, size);
     const snapshotBefore = snapshot();
     const raster: RasterPage = {
@@ -1352,6 +1701,7 @@ async function applyRedactions(): Promise<void> {
     page.rotation = 0;
     page.redactions = [];
     rasterThumbCache.delete(page.id);
+    lineCache.delete(page.id);
     state.dirty = true;
     renderRail();
     updateChrome();
@@ -1389,6 +1739,10 @@ function setTool(tool: Tool): void {
   dom.redactLayer.classList.toggle("active", tool === "redact");
   renderAnnotations();
   updateOptions();
+  if (tool === "text") {
+    const page = currentPage();
+    if (page) void detectFormLines(page);
+  }
 }
 
 function updateOptions(): void {
@@ -1405,8 +1759,10 @@ function updateOptions(): void {
   dom.optCheck.hidden = mode !== "check" && mode !== "annot-check";
   dom.optRedact.hidden = mode !== "redact";
   dom.optSelect.hidden = true;
-  dom.fontLabel.textContent = String(selected?.type === "text" ? selected.size : state.textSize);
-  dom.checkLabel.textContent = String(selected?.type === "check" ? selected.size : state.checkSize);
+  dom.fontSizeInput.value = String(selected?.type === "text" ? selected.size : state.textSize);
+  dom.checkSizeInput.value = String(selected?.type === "check" ? selected.size : state.checkSize);
+  const font = selected?.type === "text" ? selected.font || state.textFont : state.textFont;
+  if (dom.fontFamily.value !== font) dom.fontFamily.value = font;
   dom.applyRedact.disabled = !page?.redactions.length || state.busy;
   dom.clearRedact.disabled = !page?.redactions.length || state.busy;
   dom.textColors.querySelectorAll<HTMLElement>(".swatch").forEach((swatch) => {
@@ -1415,29 +1771,56 @@ function updateOptions(): void {
 }
 
 function changeTextSize(delta: number): void {
+  setTextSizeValue(state.textSize + delta);
+}
+
+function setTextSizeValue(value: number): void {
+  const next = clamp(Math.round(Number(value) || 14), 6, 96);
   const page = currentPage();
   const selected = page?.annotations.find((annot) => annot.id === state.selectedAnnotId);
   if (selected?.type === "text") {
     pushSnapshot();
-    selected.size = clamp(selected.size + delta, 6, 96);
+    selected.size = next;
     state.dirty = true;
     renderAnnotations();
   } else {
-    state.textSize = clamp(state.textSize + delta, 6, 96);
+    state.textSize = next;
   }
+  const textarea = editor?.el.querySelector("textarea");
+  if (textarea) textarea.style.fontSize = `${Math.max(12, Math.min(22, next))}px`;
+  updateOptions();
+}
+
+function applyTextFont(font: string): void {
+  const page = currentPage();
+  const selected = page?.annotations.find((annot) => annot.id === state.selectedAnnotId);
+  if (selected?.type === "text") {
+    pushSnapshot();
+    selected.font = font;
+    state.dirty = true;
+    renderAnnotations();
+  }
+  state.textFont = font;
+  const textarea = editor?.el.querySelector("textarea");
+  if (textarea) textarea.style.fontFamily = `"${font}", "Segoe UI", Arial, sans-serif`;
   updateOptions();
 }
 
 function changeCheckSize(delta: number): void {
+  setCheckSizeValue(state.checkSize + delta);
+}
+
+function setCheckSizeValue(value: number): void {
+  const next = clamp(Math.round(Number(value) || 18), 8, 96);
   const page = currentPage();
   const selected = page?.annotations.find((annot) => annot.id === state.selectedAnnotId);
   if (selected?.type === "check") {
     pushSnapshot();
-    selected.size = clamp(selected.size + delta, 8, 96);
+    selected.size = next;
     state.dirty = true;
     renderAnnotations();
   } else {
-    state.checkSize = clamp(state.checkSize + delta, 8, 96);
+    state.checkSize = next;
   }
   updateOptions();
 }
@@ -1463,7 +1846,7 @@ async function prepareSpec(pages: PageModel[]): Promise<api.SaveSpec> {
   const result: api.PageSpec[] = [];
   for (const page of pages) {
     const size = pageSize(page);
-    const doc = page.raster && !page.redactions.length ? undefined : await ensureDoc(page.sourceId);
+    const doc = page.raster ? undefined : await ensureDoc(page.sourceId);
     let rasterPng: string | undefined;
     let rasterWidth: number | undefined;
     let rasterHeight: number | undefined;
@@ -1880,12 +2263,19 @@ function openAbout(): void {
     `<h2>${t("modal.about.title")}</h2>
      <div class="about-block">
        <span class="about-logo"><svg><use href="#i-logo"/></svg></span>
-       <div><div class="about-name">Folio</div><div class="about-version">1.0.0 · ${t("about.tech")}</div></div>
+       <div><div class="about-name">Folio</div><div class="about-version">1.0.1 · ${t("about.tech")}</div></div>
      </div>
      <p class="about-text">${t("about.tagline")}<br><br>${t("about.text")}</p>
      <p class="compress-note"><svg><use href="#i-shield"/></svg><span>${t("about.local")}</span></p>`,
     [{ label: t("action.closeModal"), onClick: closeModal }],
   );
+}
+
+function forceQuitApp(): void {
+  closingAllowed = true;
+  void api.forceQuit().catch(() => {
+    if (isTauri) void getCurrentWindow().close();
+  });
 }
 
 function confirmClose(): void {
@@ -1897,9 +2287,17 @@ function confirmClose(): void {
         label: t("close.without"),
         danger: true,
         onClick: () => {
-          closingAllowed = true;
           closeModal();
-          if (isTauri) void getCurrentWindow().close();
+          forceQuitApp();
+        },
+      },
+      {
+        label: t("close.save"),
+        primary: true,
+        onClick: () => {
+          closeModal();
+          closeAfterSave = true;
+          void saveCurrent(false);
         },
       },
     ],
@@ -1933,7 +2331,7 @@ async function setupWindow(): Promise<void> {
   dom.winMax.addEventListener("click", () => void appWindow.toggleMaximize());
   dom.winClose.addEventListener("click", () => {
     if (state.dirty) confirmClose();
-    else void appWindow.close();
+    else void api.forceQuit();
   });
   document.querySelector(".titlebar")?.addEventListener("dblclick", (event) => {
     if ((event.target as Element).closest("button, .lang-switch")) return;
@@ -2064,9 +2462,11 @@ function cleanupDrag(): void {
 
 function setupEvents(): void {
   dom.emptyOpen.addEventListener("click", () => void pickAndOpen(false));
+  dom.emptyNew.addEventListener("click", requestNewDocument);
   dom.openBtn.addEventListener("click", () => void pickAndOpen(state.pages.length > 0));
   dom.addFileBtn.addEventListener("click", () => void pickAndOpen(true));
   dom.railAddBtn.addEventListener("click", () => void pickAndOpen(true));
+  dom.railPageBtn.addEventListener("click", addBlankPage);
   dom.saveBtn.addEventListener("click", () => void saveCurrent(false));
   dom.undoBtn.addEventListener("click", undo);
   dom.redoBtn.addEventListener("click", redo);
@@ -2108,8 +2508,16 @@ function setupEvents(): void {
   });
   dom.fontDown.addEventListener("click", () => changeTextSize(-1));
   dom.fontUp.addEventListener("click", () => changeTextSize(1));
+  dom.fontSizeInput.addEventListener("change", () => setTextSizeValue(Number(dom.fontSizeInput.value)));
   dom.checkDown.addEventListener("click", () => changeCheckSize(-1));
   dom.checkUp.addEventListener("click", () => changeCheckSize(1));
+  dom.checkSizeInput.addEventListener("change", () => setCheckSizeValue(Number(dom.checkSizeInput.value)));
+  dom.fontFamily.addEventListener("change", () => applyTextFont(dom.fontFamily.value));
+  dom.snapLines.checked = state.snapToLines;
+  dom.snapLines.addEventListener("change", () => {
+    state.snapToLines = dom.snapLines.checked;
+    if (!state.snapToLines) dom.snapGuide.hidden = true;
+  });
   dom.textColors.querySelectorAll<HTMLElement>(".swatch").forEach((swatch) => {
     swatch.addEventListener("click", () => applyTextColor(swatch.dataset.color || "#17191F"));
   });
@@ -2122,6 +2530,14 @@ function setupEvents(): void {
   });
   dom.moreMenu.addEventListener("click", (event) => event.stopPropagation());
   document.addEventListener("click", () => closeMenu());
+  dom.menuNew.addEventListener("click", () => {
+    closeMenu();
+    requestNewDocument();
+  });
+  dom.menuAddPage.addEventListener("click", () => {
+    closeMenu();
+    addBlankPage();
+  });
   dom.menuSaveAs.addEventListener("click", () => {
     closeMenu();
     void saveCurrent(true);
@@ -2149,12 +2565,6 @@ function setupEvents(): void {
   });
 
   document.addEventListener("keydown", handleKeydown);
-  window.addEventListener("beforeunload", (event) => {
-    if (state.dirty) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-  });
 }
 
 function handleKeydown(event: KeyboardEvent): void {
@@ -2189,6 +2599,11 @@ function handleKeydown(event: KeyboardEvent): void {
   if (command && event.key.toLowerCase() === "o") {
     event.preventDefault();
     void pickAndOpen(state.pages.length > 0);
+    return;
+  }
+  if (command && event.key.toLowerCase() === "n") {
+    event.preventDefault();
+    requestNewDocument();
     return;
   }
   if (!dom.modalBackdrop.hidden || typing) return;

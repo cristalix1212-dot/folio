@@ -93,6 +93,14 @@ function download(bytes: Uint8Array, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+export async function forceQuit(): Promise<void> {
+  if (!isTauri) {
+    window.close();
+    return;
+  }
+  await invoke("force_quit");
+}
+
 export async function inspectPdfs(paths: string[]): Promise<InspectResult> {
   if (!isTauri) return mockInspect(paths);
   return invoke<InspectResult>("inspect_pdfs", { paths });

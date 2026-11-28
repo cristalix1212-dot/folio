@@ -142,7 +142,7 @@ export function drawAnnotations(
       context.save();
       context.fillStyle = annot.color;
       context.textBaseline = "top";
-      context.font = `500 ${fontSize}px "Segoe UI", "Inter", Arial, sans-serif`;
+      context.font = `500 ${fontSize}px "${annot.font || "Segoe UI"}", "Segoe UI", Arial, sans-serif`;
       const lineHeight = fontSize * 1.18;
       const lines = annot.text.split("\n");
       lines.forEach((line, index) => {

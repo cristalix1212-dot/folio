@@ -11,6 +11,7 @@ export interface Annotation {
   text: string;
   size: number;
   color: string;
+  font: string;
 }
 
 export interface RedactRect {

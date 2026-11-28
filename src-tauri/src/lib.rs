@@ -92,6 +92,11 @@ impl AppState {
 }
 
 #[tauri::command]
+fn force_quit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
 fn startup_file(state: State<'_, AppState>) -> Option<String> {
     state
         .startup_file
@@ -284,6 +289,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            force_quit,
             startup_file,
             inspect_pdfs,
             read_source,

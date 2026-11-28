@@ -1,6 +1,6 @@
 [package]
 name = "folio"
-version = "1.0.0"
+version = "1.0.1"
 description = "A fast, local-first PDF workspace"
 authors = ["Folio"]
 edition = "2021"
